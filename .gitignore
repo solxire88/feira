@@ -32,5 +32,4 @@ infrastructure/terraform/state/
 *.tfstate.backup
 
 # Local tooling / scratch
-CLAUDE.md
 temp/
