@@ -4,13 +4,14 @@
 
 **Ask the market.**
 
-A feira is a Brazilian street market: many stalls, one place, and you can ask anyone behind a counter a straight question. Feira is a batch data platform on Google Cloud that takes Brazilian e-commerce orders (the public [Olist dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)) from a Postgres database to analytics-ready BigQuery tables. Airflow schedules the run, Python scripts move the data, dbt models it into a star schema, and Terraform provisions the cloud side. Built on the public Olist dataset; Olist does not make or endorse Feira.
+A feira is a Brazilian street market: many stalls, one place, and you can ask anyone behind a counter a straight question. Feira is a data platform for Google Cloud that takes Brazilian e-commerce orders (the public [Olist dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)) from a Postgres database to analytics-ready BigQuery tables. Airflow schedules the run, Python scripts move the data, dbt models it into a star schema, and Terraform provisions the cloud side. Beside the daily batch, the same orders can be [replayed as a live stream](#replay-the-orders-as-a-stream) through Kafka and Spark on your own machine. Built on the public Olist dataset; Olist does not make or endorse Feira.
 
 ![Architecture](docs/images/architecture.svg)
 
 ## Contents
 
 - [How a daily run works](#how-a-daily-run-works)
+- [Replay the orders as a stream](#replay-the-orders-as-a-stream)
 - [Tech stack](#tech-stack)
 - [Data layers](#data-layers)
 - [dbt lineage](#dbt-lineage)
@@ -68,6 +69,53 @@ Every step is idempotent. Rerunning a date overwrites the same GCS path, and the
 
 **Ask the data in plain language.** Separate from the daily run, Feira has an assistant that answers your questions and shows the SQL behind each answer: see [Ask the data](#ask-the-data).
 
+## Replay the orders as a stream
+
+A Python simulator replays two years of historical orders as events (purchased, approved, shipped, delivered, canceled) into Kafka, faster than real time, with late, duplicate and broken messages mixed in. Spark Structured Streaming stores every message in Delta Lake and totals daily sales per state with a watermark. dbt then checks the stream against the batch marts, and a Streamlit page shows the replay as it happens. It all runs locally in Docker.
+
+```mermaid
+flowchart LR
+  CSV[(Olist CSVs)] --> SIM["replay simulator"]
+  SIM -->|key = order_id| K[["Kafka topic"]]
+  K --> Q1["Spark: store every message"]
+  K --> Q2["Spark: daily sales<br/>watermark, dedup, window"]
+  Q1 --> D1[("Delta: order_events")]
+  Q2 --> D2[("Delta: daily_sales")]
+  D1 --> LIVE["live page"]
+  D2 --> LIVE
+  D1 --> DUCK[("DuckDB raw_stream")]
+  D2 --> DUCK
+  DUCK --> DBT["dbt checks"]
+  BATCH[("batch marts")] --> DBT
+```
+
+You need Docker with Compose, about 4.5 GB of free memory, the Olist CSVs in `data/raw_csv/`, and the local DuckDB build from [Getting started](#getting-started), which the checks compare against.
+
+```bash
+make stream-install     # Python packages, inside the same virtual environment
+make stream-up          # Kafka and Spark
+make stream-live        # live page, in a second terminal
+make stream-replay      # all orders at one day per second, about 13 minutes
+make stream-check       # stream against batch marts
+```
+
+For a short run, replay the week of Black Friday 2017 in about three minutes:
+
+```bash
+make stream-replay ARGS="--from 2017-11-20 --to 2017-11-27 --speed 3600"
+```
+
+Each replay needs an empty topic: run `make stream-reset` and `make stream-up` before the next one. `make stream-reset` moves the old tables to `data/stream.old-*`, and `make stream-down` stops the containers and keeps the data.
+
+How it holds up:
+
+- **Restarts.** Spark checkpoints its progress, so it continues where it stopped.
+- **Duplicates.** Every event has an id built from its content; repeats are removed by that id.
+- **Late events.** A 3-day watermark waits for stragglers before a day is closed. `order_events` keeps every message, including any that arrive too late for the daily totals.
+- **Checks.** `make stream-check` compares each order's timestamps, value and cancellation, and each day's orders (placed, delivered, canceled) and value per state, with `fact_orders`.
+
+The dataset is modest in size; Kafka and Spark are here to show the streaming pattern. The source has no cancellation time, so the replay sets one an hour after the order's last known step.
+
 ## Tech stack
 
 | Layer | Tool | Role here |
@@ -80,6 +128,7 @@ Every step is idempotent. Rerunning a date overwrites the same GCS path, and the
 | Orchestration | Apache Airflow 2.10 (LocalExecutor) | Schedules and sequences the run; DAGs are thin wrappers over `pipelines/` and `transformation/dbt/` |
 | Local runtime | Docker Compose | Source DB, Airflow metadata DB, webserver, scheduler |
 | Infrastructure | Terraform | GCS buckets, BigQuery datasets, IAM; impersonates a service account instead of using a key |
+| Streaming | Apache Kafka 4.3, Spark Structured Streaming 4.2, Delta Lake 4.5 | The order replay, its daily totals and its history, run locally |
 
 ## Data layers
 
@@ -161,11 +210,12 @@ feira/
 ├── transformation/
 │   └── dbt/              models/ (staging, intermediate, marts), macros, tests, analyses
 ├── assistant/            text-to-SQL agent: command line, browser page, evaluation
+├── streaming/            order replay into Kafka, Spark job, live page
 ├── bi/                   Metabase dashboards defined in code
 ├── database/             init_schema.sql for the source Postgres
 ├── requirements/         base, airflow and dbt pins kept apart so they do not collide
 ├── ops/                  GCP setup, environment validation, local environment setup
-├── tests/                Python tests (table lists, row-count check, Parquet)
+├── tests/                Python tests (table lists, row-count check, Parquet, streaming)
 ├── docs/                 architecture, guides, ADRs, runbooks, roadmap
 ├── .github/workflows/    CI: lint, tests, DAG import, dbt parse, terraform validate
 └── docker-compose.yml    local runtime; wires the folders above together
