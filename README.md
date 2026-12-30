@@ -272,7 +272,7 @@ Run a single dbt test with `dbt test --select <test_name> --profiles-dir .`.
 
 ## Ask the data
 
-A local assistant turns a question into one read-only SQL query over the `mart_olist` tables of `data/olist.duckdb`, then answers from the result. Build the database first (see above), install the extra packages, and pull a model with [Ollama](https://ollama.com):
+A local assistant turns a question into one read-only SQL query over the `mart_olist` tables of `data/olist.duckdb` (or of BigQuery), then answers from the result. Build the database first (see above), install the extra packages, and pull a model with [Ollama](https://ollama.com):
 
 ```bash
 pip install -r requirements/base.txt -r requirements/assistant.txt
@@ -286,6 +286,16 @@ The page shows the answer, the SQL that ran, the rows, a chart for a simple labe
 The model is `ollama:<name>` and runs on this machine. Set the default with `ASSISTANT_MODEL` (else `ollama:granite4:3b`), and use `make ask-ui DB=<file>` for another database.
 
 Model SQL is checked (one `SELECT` over `mart_olist` only) and runs in a separate process on a read-only connection, with limits on time, memory and rows.
+
+**On BigQuery.** DuckDB is the default. To query the `mart_olist` dataset that dbt built in BigQuery instead, sign in (`gcloud auth application-default login`, or point `GOOGLE_APPLICATION_CREDENTIALS` at a key that can only read the marts) and choose the backend:
+
+```bash
+export GCP_PROJECT_ID=<your-project-id>   # BQ_LOCATION defaults to asia-southeast1
+python -m assistant "How many valid orders were placed in 2017?" --backend bigquery
+ASSISTANT_BACKEND=bigquery make ask-ui
+```
+
+The query is checked in the BigQuery dialect and by a dry run, and is billed at most 1 GB. The warehouse tools, the checks and the limits were tried against a real BigQuery sandbox. No language model was run against BigQuery, and the evaluation covers DuckDB only.
 
 *Interface preview with sample data.*
 

@@ -36,6 +36,8 @@ python pipelines/load_postgres_to_bq.py
 cp transformation/dbt/profiles.yml.example transformation/dbt/profiles.yml
 cd transformation/dbt && dbt build --profiles-dir . --target sandbox
 ```
+The [assistant](../../README.md#ask-the-data) can query these marts with `--backend bigquery`.
+
 Sandbox tables expire after 60 days. See the [sandbox limits](https://docs.cloud.google.com/bigquery/docs/sandbox).
 
 # With GCP

@@ -8,7 +8,7 @@
 - Docker Compose local environment
 - Python and DAG tests, GitHub Actions CI
 - Seven Metabase dashboards on the BigQuery marts, built from code, including a review mart (score by category, delivery against score)
-- Text-to-SQL assistant over the local DuckDB build, on the command line and as a Streamlit page
+- Text-to-SQL assistant over the local DuckDB build or the BigQuery marts, on the command line and as a Streamlit page
 - Order replay as a stream on your machine: Kafka, Spark Structured Streaming, Delta Lake, a live page and dbt checks against the batch marts
 - Docs, ADRs, runbooks, MIT license
 

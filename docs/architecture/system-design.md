@@ -84,7 +84,7 @@ Design reasons are in [ADR-007](../decisions/ADR-007-order-replay-stream.md); ho
 
 ## Assistant
 
-`assistant/` turns a question into one SQL query over `mart_olist` in `data/olist.duckdb`, then answers from the result. It has a command line (`make ask`) and a Streamlit page (`make ask-ui`). Only a single `SELECT` over `mart_olist` is accepted, and it runs in a separate process on a read-only connection with limits on time, memory and rows. The model is a local Ollama model by default; `ASSISTANT_MODEL` picks another. It does not read BigQuery or the stream tables.
+`assistant/` turns a question into one SQL query over `mart_olist`, in `data/olist.duckdb` (default) or in BigQuery (`--backend bigquery`), then answers from the result. It has a command line (`make ask`) and a Streamlit page (`make ask-ui`). Only a single `SELECT` over `mart_olist` is accepted, and it runs in a separate process on a read-only connection with limits on time, memory and rows. The model is a local Ollama model by default; `ASSISTANT_MODEL` picks another. It does not read BigQuery or the stream tables.
 
 ## Environments
 
