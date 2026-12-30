@@ -42,3 +42,11 @@ def test_parquet_round_trip():
 def test_dry_run_does_not_touch_gcs():
     uri = p.upload_to_gcs(None, "bucket", "raw/olist/orders/x.parquet", b"data", dry_run=True)
     assert uri == "gs://bucket/raw/olist/orders/x.parquet"
+
+
+@pytest.mark.parametrize("value, kept", [("", False), ("  ", False), ("/tmp/key.json", True)])
+def test_gcs_client_ignores_an_empty_key_path(monkeypatch, value, kept):
+    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", value)
+    monkeypatch.setattr(p.storage, "Client", lambda project=None: project)
+    p.make_gcs_client()
+    assert ("GOOGLE_APPLICATION_CREDENTIALS" in p.os.environ) is kept

@@ -3,7 +3,7 @@ import os
 from datetime import datetime
 from airflow.decorators import dag, task
 from airflow.operators.bash import BashOperator
-from utils.dag_utils import DEFAULT_ARGS, MANUAL_SCHEDULE
+from utils.dag_utils import DEFAULT_ARGS, MANUAL_SCHEDULE, SCRIPTS_DIR
 
 @dag(
     dag_id="olist_load_bq",
@@ -17,13 +17,13 @@ def olist_load_bq_dag():
 
     run_load = BashOperator(
         task_id="run_gcs_to_bq",
-        bash_command="python /opt/airflow/scripts/load_gcs_to_bq.py --date {{ ds }}",
+        bash_command=f"python {SCRIPTS_DIR}/load_gcs_to_bq.py --date {{{{ ds }}}}",
         env={
             "GCP_PROJECT_ID": os.getenv("GCP_PROJECT_ID", "olist-platform"),
             "GCS_BUCKET_RAW": os.getenv("GCS_BUCKET_RAW", "olist-raw-dev"),
             "BQ_DATASET_RAW": os.getenv("BQ_DATASET_RAW", "raw_olist"),
-            "GOOGLE_APPLICATION_CREDENTIALS": os.getenv("GOOGLE_APPLICATION_CREDENTIALS", ""),
         },
+        append_env=True,
     )
 
     @task

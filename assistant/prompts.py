@@ -9,6 +9,11 @@ INTRO = """You answer questions about the Olist e-commerce data, a Brazilian
 marketplace, by querying a DuckDB warehouse.
 """
 
+BIGQUERY_NOTES = """
+Write BigQuery Standard SQL: DATE_TRUNC(order_date, MONTH), EXTRACT(YEAR FROM order_date),
+COUNTIF(condition), SAFE_DIVIDE(a, b), CAST(x AS STRING). Do not use '::' casts.
+"""
+
 RULES = f"""Business rules:
 - Keep valid orders only (is_valid = 1), unless the question includes canceled orders.
 - GMV is item value plus freight. It is what customers spent, not Olist revenue.
@@ -44,6 +49,16 @@ How to work:
 - If nothing matched, say so.
 
 {RULES}"""
+
+
+
+def system_prompt(dialect: str) -> str:
+    """The agent's prompt for 'duckdb' or 'bigquery'."""
+    if dialect == "bigquery":
+        intro = INTRO.replace("a DuckDB warehouse", "a BigQuery warehouse")
+        return SYSTEM_PROMPT.replace(INTRO, intro + BIGQUERY_NOTES)
+    return SYSTEM_PROMPT
+
 
 # for the evaluation: one query and no exploring. The table descriptions are added at the end.
 BASELINE_PROMPT = f"""{INTRO}

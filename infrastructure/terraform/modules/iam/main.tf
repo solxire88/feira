@@ -25,6 +25,13 @@ resource "google_storage_bucket_iam_member" "pipeline_gcs_raw" {
   member = "serviceAccount:${data.google_service_account.pipeline.email}"
 }
 
+# Read the bucket itself, which objectAdmin does not allow and the pipeline checks first
+resource "google_storage_bucket_iam_member" "pipeline_gcs_raw_bucket" {
+  bucket = var.raw_bucket_name
+  role   = "roles/storage.legacyBucketReader"
+  member = "serviceAccount:${data.google_service_account.pipeline.email}"
+}
+
 # Edit tables in raw_olist
 resource "google_bigquery_dataset_iam_member" "pipeline_bq_raw" {
   project    = var.project_id

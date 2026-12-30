@@ -11,7 +11,8 @@ from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage, Too
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
-from assistant.prompts import REFUSAL_PREFIX, SYSTEM_PROMPT
+from assistant.prompts import REFUSAL_PREFIX
+from assistant.prompts import system_prompt as default_prompt
 from assistant.tools import TOOL_NAMES, Toolbox
 from assistant.warehouse import Result
 
@@ -49,12 +50,13 @@ def ask(
     model,
     toolbox: Toolbox,
     *,
-    system_prompt: str = SYSTEM_PROMPT,
+    system_prompt: str | None = None,
     tool_names: tuple = TOOL_NAMES,
     max_tool_calls: int = MAX_TOOL_CALLS,
 ) -> Answer:
     """Answer one question. Errors of the model itself are not caught."""
     started = time.monotonic()
+    system_prompt = system_prompt or default_prompt(toolbox.warehouse.dialect)
     graph = _build_graph(
         model.bind_tools(toolbox.specs(tool_names)), toolbox, tool_names, max_tool_calls
     )

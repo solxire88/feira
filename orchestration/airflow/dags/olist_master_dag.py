@@ -17,6 +17,7 @@ def olist_master_dag():
     trigger_ingestion = TriggerDagRunOperator(
         task_id="trigger_ingestion",
         trigger_dag_id=DAG_INGESTION,
+        execution_date="{{ logical_date }}",  # all three use the same date
         wait_for_completion=True,
         reset_dag_run=True,
         poke_interval=30,
@@ -25,6 +26,7 @@ def olist_master_dag():
     trigger_load_bq = TriggerDagRunOperator(
         task_id="trigger_load_bq",
         trigger_dag_id=DAG_LOAD_BQ,
+        execution_date="{{ logical_date }}",  # all three use the same date
         wait_for_completion=True,
         reset_dag_run=True,
         poke_interval=30,
@@ -33,6 +35,7 @@ def olist_master_dag():
     trigger_dbt = TriggerDagRunOperator(
         task_id="trigger_dbt",
         trigger_dag_id=DAG_DBT,
+        execution_date="{{ logical_date }}",  # all three use the same date
         wait_for_completion=True,
         reset_dag_run=True,
         poke_interval=30,

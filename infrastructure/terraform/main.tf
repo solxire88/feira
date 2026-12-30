@@ -22,7 +22,7 @@ provider "google" {
   region  = var.region
 
   # Impersonate the service account, so no key file is needed
-  impersonate_service_account = "sa-pipeline-dev@olist-platform.iam.gserviceaccount.com"
+  impersonate_service_account = "sa-pipeline-dev@${var.project_id}.iam.gserviceaccount.com"
 }
 
 module "gcs" {
@@ -50,7 +50,7 @@ module "iam" {
 
   project_id      = var.project_id
   environment     = var.environment
-  raw_bucket_name = var.gcs_raw_bucket_name
+  raw_bucket_name = module.gcs.raw_bucket_name # waits for the bucket
   bq_datasets     = module.bigquery.datasets
 
   depends_on = [module.bigquery]

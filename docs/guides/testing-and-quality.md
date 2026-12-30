@@ -54,6 +54,21 @@ Both fail on an empty stream. CI does not start Kafka or the containers.
 
 The full replay has been run on the full Olist files at the default speed, with Kafka 4.3.2 and Spark 4.2.1 installed directly on one laptop, not in the Compose containers. It sent 397,537 messages for 393,481 events (39,153 late, 3,863 duplicates, 193 broken) in about 13 minutes. Spark dropped no row, and the streaming dbt build passed (2 models, 7 tests) with 99,441 orders.
 
+## Google Cloud code, tried without billing
+Run by hand on one laptop, not part of CI.
+
+| Part | How it was run |
+|---|---|
+| `olist_ingestion` (4 tasks) | `airflow tasks test`, from a local Postgres with the full files into a [local Cloud Storage emulator](https://github.com/fsouza/fake-gcs-server) |
+| `load_postgres_to_bq.py` | BigQuery sandbox, 8 tables into a test dataset |
+| `load_gcs_to_bq.py` | BigQuery sandbox. BigQuery cannot read the emulator, so a test wrapper fetched each file and uploaded it with the same job settings |
+| `validate_bq_tables`, `olist_dbt` (6 tasks) | `airflow tasks test` against the sandbox, in test datasets. dbt used the `sandbox` target (your own sign-in) |
+| `olist_master` | only the date it passes to the other DAGs was rendered |
+| Terraform | `fmt` and `validate` only |
+| Assistant on BigQuery | real sandbox queries, limits and refusals, with scripted replies in place of a model |
+
+Never run: a real Cloud Storage bucket, a load from `gs://`, `terraform plan` or `apply`, Airflow in Docker Compose against Google Cloud, and the service account keys for Airflow and dbt.
+
 ## Not covered
 - No run against a live GCP project in CI (needs credentials).
 - No data-quality framework beyond dbt tests.

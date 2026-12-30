@@ -16,7 +16,7 @@ Code in `infrastructure/terraform/`. Modules: `gcs`, `bigquery`, `iam`.
 
 | Service account | Grants |
 |---|---|
-| `sa-pipeline-dev` | `storage.objectAdmin` on raw bucket; `bigquery.dataEditor` on `raw_olist`; project `bigquery.jobUser` |
+| `sa-pipeline-dev` | `storage.objectAdmin` and `storage.legacyBucketReader` (to check the bucket) on raw bucket; `bigquery.dataEditor` on `raw_olist`; project `bigquery.jobUser` |
 | `sa-dbt-dev` | `dataViewer` on `raw_olist`; `dataEditor` on stg/int/mart; project `jobUser`, `metadataViewer` |
 | `sa-metabase-dev` | `dataViewer` on `mart_olist`; project `jobUser` |
 
@@ -30,6 +30,8 @@ terraform plan  -var-file=environments/dev.tfvars
 terraform apply -var-file=environments/dev.tfvars
 ```
 The provider impersonates the pipeline service account, so your user needs `roles/iam.serviceAccountTokenCreator` on it.
+
+**Before the first apply:** the pipeline account also needs the rights to create these resources (buckets, datasets and IAM bindings, and to read the other two service accounts). `setup_gcp.sh` does not grant them, so grant them yourself, for example `roles/storage.admin`, `roles/bigquery.admin`, `roles/resourcemanager.projectIamAdmin` and `roles/iam.serviceAccountViewer`. This has not been tried on a live project: only `terraform fmt` and `terraform validate` have been run.
 
 ## State
 State is kept in a local file. A GCS backend block in `main.tf` is commented out; enable it and migrate the state to share it.

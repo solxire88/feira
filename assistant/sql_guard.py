@@ -5,7 +5,8 @@ import json
 import duckdb
 import sqlglot
 from sqlglot import exp
-from sqlglot.tokens import Tokenizer, TokenType
+from sqlglot.dialects.dialect import Dialect
+from sqlglot.tokens import TokenType
 
 SCHEMA = "mart_olist"
 
@@ -25,20 +26,7 @@ def check_query(sql: str) -> str:
 
 
 def _check(sql: str) -> str:
-    # cut first, so the text that is checked is the text that is returned
-    tokens = Tokenizer(dialect="duckdb").tokenize(sql)
-    ends = [token.end for token in tokens if token.token_type != TokenType.SEMICOLON]
-    if not ends:
-        raise UnsafeQuery("Send exactly one SELECT query.")
-    sql = sql[: ends[-1] + 1].strip()
-
-    statements = sqlglot.parse(sql, read="duckdb")
-    if len(statements) != 1 or statements[0] is None:
-        raise UnsafeQuery("Send exactly one SELECT query.")
-    query = statements[0]
-    if not isinstance(query, (exp.Select, exp.SetOperation)):
-        raise UnsafeQuery("Only SELECT queries are allowed.")
-
+    sql, query = _one_select(sql, "duckdb")
     cte_names = {_fold(cte.alias) for cte in query.find_all(exp.CTE)}
     for table in query.find_all(exp.Table):
         allowed = isinstance(table.this, exp.Identifier) and not table.catalog and (
@@ -52,6 +40,65 @@ def _check(sql: str) -> str:
 
     _check_as_duckdb(sql)
     return sql
+
+
+def check_bigquery(sql: str, tables) -> str:
+    """The same check for BigQuery, where `tables` are the mart names that may be read.
+
+    Only what is known to be safe passes. BigQueryWarehouse checks again with a dry run.
+    """
+    try:
+        return _check_bigquery(sql, set(tables))
+    except UnsafeQuery:
+        raise
+    except Exception as error:  # if the check itself fails, refuse
+        raise UnsafeQuery(f"Could not check the SQL, send a simpler query: {error}") from error
+
+
+def _check_bigquery(sql: str, marts: set) -> str:
+    sql, query = _one_select(sql, "bigquery")
+    cte_names = {cte.alias.lower() for cte in query.find_all(exp.CTE)}
+    for table in query.find_all(exp.Table):
+        allowed = isinstance(table.this, exp.Identifier) and not table.catalog and (
+            (table.db == SCHEMA and table.name in marts)
+            or (not table.db and table.name.lower() in cte_names)
+        )
+        if not allowed:
+            raise UnsafeQuery(
+                f"Table not allowed: {table.sql(dialect='bigquery')}. "
+                f"Read only from {SCHEMA}.<table>."
+            )
+    for node in query.walk():
+        if _unsafe_call(node):
+            raise UnsafeQuery(f"Function or variable not allowed: {node.sql(dialect='bigquery')}")
+    return sql
+
+
+def _unsafe_call(node: exp.Expression) -> bool:
+    """Unknown, user-defined, remote, AI and ML functions, and functions that tell who runs."""
+    if isinstance(node, (exp.Anonymous, exp.Parameter, exp.SessionParameter, exp.SessionUser, exp.CurrentUser)):
+        return True
+    if isinstance(node, exp.Dot):  # a function with a dataset or project before its name
+        return isinstance(node.expression, exp.Func)
+    return type(node).__name__.startswith(("AI", "ML", "Predict", "VectorSearch"))
+
+
+def _one_select(sql: str, dialect: str) -> tuple[str, exp.Expression]:
+    """Cut trailing ';' and comments, and accept exactly one SELECT."""
+    # cut first, so the text that is checked is the text that is returned
+    tokens = Dialect.get_or_raise(dialect).tokenize(sql)
+    ends = [token.end for token in tokens if token.token_type != TokenType.SEMICOLON]
+    if not ends:
+        raise UnsafeQuery("Send exactly one SELECT query.")
+    sql = sql[: ends[-1] + 1].strip()
+
+    statements = sqlglot.parse(sql, read=dialect)
+    if len(statements) != 1 or statements[0] is None:
+        raise UnsafeQuery("Send exactly one SELECT query.")
+    query = statements[0]
+    if not isinstance(query, (exp.Select, exp.SetOperation)):
+        raise UnsafeQuery("Only SELECT queries are allowed.")
+    return sql, query
 
 
 def _fold(name: str) -> bytes:
