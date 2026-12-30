@@ -53,6 +53,7 @@ Pass them in `ARGS`.
 - `order_events` keeps every message. `daily_sales` removes duplicates and waits 3 days of event time before it closes a day; anything later may be left out of it.
 - With `--very-late`, the daily check can fail while the order check passes.
 - The source has no cancellation time; the replay sets one an hour after the order's last known step.
-- The full path has been run on made-up data, not yet on the Olist files.
+- A day and state with only approved or shipped events gets no row in `daily_sales`.
+- The full Olist files have been replayed with Kafka and Spark running directly on the machine, not in these containers: 397,537 messages in about 13 minutes, and both checks passed. Figures are in [testing and quality](../docs/guides/testing-and-quality.md).
 
 Recovery steps are in the [pipeline recovery runbook](../docs/runbooks/pipeline-recovery.md#order-stream). The design is in [ADR-007](../docs/decisions/ADR-007-order-replay-stream.md).

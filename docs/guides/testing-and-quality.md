@@ -16,6 +16,7 @@ Run locally: `make lint`, `make test`, `make dbt-parse`.
 - `test_stream_*.py`: the order replay (events, pacing and end marker, Spark transforms, loader, live page). Skipped when their packages are not installed, so the `streaming` job runs them.
 - `test_assistant_*.py`: the text-to-SQL assistant (SQL guard, tools, agent, command line, browser page, evaluation) with a scripted model, so no LLM is needed. Skipped when its packages are not installed.
 - `test_metabase_dashboard.py`: cards fit the grid, each query reads one existing mart, filters are declared and used.
+- `test_load_csv_to_duckdb.py`: the local DuckDB load (column types, leading zeros, missing files).
 - `test_table_lists.py`: the table list and expected row counts match between the two scripts, the SQL schema and the dbt sources.
 - `test_postgres_to_gcs.py`: row-count tolerance (±2%), Parquet round trip, dry run does not touch GCS. Skipped when Google libraries are not installed.
 
@@ -49,7 +50,9 @@ Run: `make dbt-test`.
 | `assert_stream_orders_match_batch` | each order's state, event timestamps, value and cancellation with `fact_orders` |
 | `assert_stream_daily_matches_batch` | per day and state: orders placed, delivered and canceled, and order value |
 
-Both fail on an empty stream. The full path through Kafka and Spark has been run on made-up data, not yet on the Olist files. CI does not start Kafka or the containers.
+Both fail on an empty stream. CI does not start Kafka or the containers.
+
+The full replay has been run on the full Olist files at the default speed, with Kafka 4.3.2 and Spark 4.2.1 installed directly on one laptop, not in the Compose containers. It sent 397,537 messages for 393,481 events (39,153 late, 3,863 duplicates, 193 broken) in about 13 minutes. Spark dropped no row, and the streaming dbt build passed (2 models, 7 tests) with 99,441 orders.
 
 ## Not covered
 - No run against a live GCP project in CI (needs credentials).

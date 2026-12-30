@@ -123,7 +123,7 @@ The dataset is modest in size; Kafka and Spark are here to show the streaming pa
 
 | Layer | Tool | Role here |
 |---|---|---|
-| Source | PostgreSQL 15 | Source OLTP database; the 8 Olist CSVs are loaded into schema `olist` |
+| Source | PostgreSQL 15 | Source OLTP database; the Olist CSVs are loaded into schema `olist`, and 8 of its tables are copied onward |
 | Extract and load | Python (psycopg2, pandas, pyarrow, google-cloud-*) | One script per hop, each runnable by hand with `--date` |
 | Data lake | Google Cloud Storage | Daily Parquet snapshots, partitioned by `ingestion_date` |
 | Warehouse | BigQuery | Three working datasets: raw, staging, marts |
@@ -205,22 +205,22 @@ flowchart LR
 ```
 feira/
 ├── infrastructure/
-│   └── terraform/        modules/ (gcs, bigquery, iam) + environments/ (dev, prod)
+│   └── terraform/        modules/ (gcs, bigquery, iam) + environments/ (dev)
 ├── orchestration/
 │   └── airflow/          DAGs (master + 3 stages), shared constants, Dockerfile, plugins
-├── pipelines/            extract and load hops: postgres_to_gcs, load_gcs_to_bq,
-│                         load_csv_to_postgres, check_connections
+├── pipelines/            extract and load scripts: CSVs to Postgres or DuckDB, Postgres to
+│                         Cloud Storage or BigQuery, Cloud Storage to BigQuery, stream to DuckDB
 ├── transformation/
 │   └── dbt/              models/ (staging, intermediate, marts), macros, tests, analyses
 ├── assistant/            text-to-SQL agent: command line, browser page, evaluation
 ├── streaming/            order replay into Kafka, Spark job, live page
 ├── bi/                   Metabase dashboards defined in code
 ├── database/             init_schema.sql for the source Postgres
-├── requirements/         base, airflow and dbt pins kept apart so they do not collide
+├── requirements/         pins for base, airflow, dbt, local DuckDB, assistant and stream, kept apart
 ├── ops/                  GCP setup, environment validation, local environment setup
-├── tests/                Python tests (table lists, row-count check, Parquet, streaming)
+├── tests/                Python tests (pipelines, dashboards, assistant, streaming)
 ├── docs/                 architecture, guides, ADRs, runbooks, roadmap
-├── .github/workflows/    CI: lint, tests, DAG import, dbt parse, terraform validate
+├── .github/workflows/    CI: lint, tests, DAG import, dbt parse, stream tests, terraform validate
 └── docker-compose.yml    local runtime; wires the folders above together
 ```
 
@@ -276,14 +276,14 @@ A local assistant turns a question into one read-only SQL query over the `mart_o
 
 ```bash
 pip install -r requirements/base.txt -r requirements/assistant.txt
-ollama pull qwen2.5:3b
+ollama pull granite4:3b
 make ask Q="How many valid orders were placed in 2017?"    # command line
 make ask-ui                                                # browser page on http://localhost:8501
 ```
 
 The page shows the answer, the SQL that ran, the rows, a chart for a simple label and number result, and each tool call. A reply that is not an answer (refused, gave up, no query) is marked as such. It listens on this machine only.
 
-The model is `ollama:<name>` and runs on this machine. Set the default with `ASSISTANT_MODEL` (else `ollama:qwen2.5:3b`), and use `make ask-ui DB=<file>` for another database.
+The model is `ollama:<name>` and runs on this machine. Set the default with `ASSISTANT_MODEL` (else `ollama:granite4:3b`), and use `make ask-ui DB=<file>` for another database.
 
 Model SQL is checked (one `SELECT` over `mart_olist` only) and runs in a separate process on a read-only connection, with limits on time, memory and rows.
 
