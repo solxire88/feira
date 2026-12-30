@@ -81,6 +81,7 @@ def test_the_counters():
 
 
 def test_the_page_says_what_to_run_when_there_are_no_events(tmp_path, monkeypatch):
+    pytest.importorskip("deltalake")
     monkeypatch.setenv("STREAM_DIR", str(tmp_path))
     page = AppTest.from_file(APP, default_timeout=60).run()
     assert not page.exception

@@ -18,7 +18,7 @@ jobs:
             requirements/base.txt
             requirements/assistant.txt
       - run: pip install -r requirements/base.txt -r requirements/assistant.txt
-      - run: ruff check pipelines orchestration tests bi assistant
+      - run: ruff check pipelines orchestration tests bi assistant streaming
       - run: pytest tests -q
 
   dags:
@@ -65,6 +65,26 @@ jobs:
           PROFILE
           dbt deps --profiles-dir .
           dbt parse --profiles-dir .
+          dbt parse --profiles-dir . --vars '{streaming: true}'
+
+  # Spark is a large download, so the stream tests have their own job
+  streaming:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements/streaming.txt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: pip install -r requirements/streaming.txt pytest==8.3.4
+      # a missing package would make the tests skip themselves
+      - run: python -c "import confluent_kafka, deltalake, pyarrow, pyspark"
+      - run: pytest tests/test_stream_*.py -q
 
   terraform:
     runs-on: ubuntu-latest
