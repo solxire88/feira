@@ -1,0 +1,4 @@
+# The order stream. Kafka and Spark themselves run in Docker.
+
+confluent-kafka==2.16.2
+duckdb==1.5.6

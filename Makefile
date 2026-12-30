@@ -1,4 +1,4 @@
-.PHONY: help install lint test dbt-parse up down logs ingest load dbt-run dbt-test local-install local-load local-build ask ask-ui stream-up stream-down stream-reset
+.PHONY: help install lint test dbt-parse up down logs ingest load dbt-run dbt-test local-install local-load local-build ask ask-ui stream-install stream-up stream-replay stream-finish stream-down stream-reset
 
 DATE ?= $(shell date +%F)
 
@@ -25,7 +25,10 @@ help:
 	@echo "  make ask-ui         ask the data in a browser (DB=data/olist.duckdb)"
 	@echo ""
 	@echo "Order stream (needs Docker):"
+	@echo "  make stream-install install the stream's Python packages"
 	@echo "  make stream-up      start Kafka and Spark"
+	@echo "  make stream-replay  play the orders into Kafka (ARGS=\"--from 2017-11-20 --to 2017-11-27\")"
+	@echo "  make stream-finish  close the last days, if a replay could not"
 	@echo "  make stream-down    stop them, keep the data"
 	@echo "  make stream-reset   start again from empty (old tables move to data/stream.old-*)"
 
@@ -95,6 +98,15 @@ stream-up:
 	$(STREAM_COMPOSE) exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:19092 \
 		--create --if-not-exists --topic $(STREAM_TOPIC) --partitions 3 --replication-factor 1
 	$(STREAM_COMPOSE) up -d --build spark
+
+stream-install:
+	pip install -r requirements/streaming.txt
+
+stream-replay:
+	python -m streaming.replay $(ARGS)
+
+stream-finish:
+	python -m streaming.replay --finish
 
 stream-down:
 	$(STREAM_COMPOSE) stop
