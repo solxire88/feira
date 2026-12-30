@@ -28,11 +28,13 @@ A feira is a Brazilian street market: many stalls, one place, and you can ask an
 `olist_master` fires at 02:00 and triggers three child DAGs in order. Each waits for the previous to succeed (`TriggerDagRunOperator` with `wait_for_completion`). The child DAGs have no schedule of their own, so you can also trigger any one by hand.
 
 ```mermaid
-flowchart LR
+flowchart TB
   M(["olist_master<br/>0 2 * * *"]) --> I
   subgraph I["olist_ingestion"]
     direction LR
-    i1[check_postgres] --> i2[check_gcs] --> i3[run_postgres_to_gcs]
+    i1[check_postgres_connection] --> i3[run_postgres_to_gcs]
+    i2[check_gcs_connection] --> i3
+    i3 --> i4[validate_gcs_files]
   end
   I --> L
   subgraph L["olist_load_bq"]
@@ -58,6 +60,7 @@ sequenceDiagram
   AF->>GCS: check bucket access
   AF->>PG: postgres_to_gcs.py --date D (SELECT per table)
   PG-->>GCS: Parquet at raw/olist/table/ingestion_date=D/
+  AF->>GCS: validate_gcs_files (fail on a missing file)
   AF->>BQ: load_gcs_to_bq.py (load job per table, WRITE_TRUNCATE)
   GCS-->>BQ: raw_olist tables
   AF->>BQ: validate_bq_tables (fail on zero rows)
