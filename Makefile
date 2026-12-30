@@ -38,7 +38,7 @@ install:
 	./ops/setup_env.sh
 
 lint:
-	ruff check pipelines orchestration tests streaming
+	ruff check pipelines orchestration tests bi assistant streaming
 
 test:
 	pytest tests orchestration/airflow/tests -q
