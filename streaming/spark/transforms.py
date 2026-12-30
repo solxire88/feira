@@ -66,7 +66,8 @@ def daily_sales(events: DataFrame) -> DataFrame:
             count("canceled").alias("orders_canceled"),
         )
     )
-    return days.select(
+    # days with only approved or shipped events have nothing to report
+    return days.where("orders_placed + orders_delivered + orders_canceled > 0").select(
         F.to_date("day.start").alias("sales_date"),
         "customer_state",
         "orders_placed",

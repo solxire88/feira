@@ -126,6 +126,12 @@ def test_duplicates_and_late_events_end_in_the_right_days(spark, tmp_path):
     assert _run(spark, tmp_path, [FIRST_DAYS, NEXT_DAYS, [END]]) == EXPECTED
 
 
+def test_a_day_without_sales_steps_writes_no_row(spark, tmp_path):
+    batches = [[event("o9", "approved", "2017-11-20T10:00:00Z"),
+                event("o9", "shipped", "2017-11-21T10:00:00Z")], [END]]
+    assert _run(spark, tmp_path, batches) == []
+
+
 def test_a_day_is_written_only_when_it_is_final(spark, tmp_path):
     assert _run(spark, tmp_path, [FIRST_DAYS, NEXT_DAYS]) == []
 
