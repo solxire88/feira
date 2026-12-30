@@ -5,6 +5,9 @@ sources:
   - name: raw_stream
     database: "{{ target.database }}"
     schema: raw_stream
+    # off like the streaming models, so docs generate does not look for the dataset
+    config:
+      enabled: "{{ var('streaming', false) }}"
     tables:
       - name: order_events
         description: Every message the stream received, duplicates and broken ones included
