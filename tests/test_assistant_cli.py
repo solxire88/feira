@@ -30,8 +30,8 @@ def script(monkeypatch):
 
 
 def test_ollama_spec_keeps_the_tag():
-    m = make_model("ollama:qwen2.5:3b")
-    assert (m.model, m.temperature, m.num_ctx) == ("qwen2.5:3b", 0, 8192)
+    m = make_model("ollama:granite4:3b")
+    assert (m.model, m.temperature, m.num_ctx) == ("granite4:3b", 0, 8192)
 
 
 @pytest.mark.parametrize("spec", ["gpt", "ollama:", "other:x", "openai:gpt"])

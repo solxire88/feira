@@ -1,4 +1,4 @@
-"""Score a model on the questions: python -m assistant.eval.run --model ollama:qwen2.5:3b"""
+"""Score a model on the questions: python -m assistant.eval.run --model ollama:granite4:3b"""
 
 import argparse
 import hashlib

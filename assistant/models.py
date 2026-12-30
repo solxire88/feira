@@ -7,7 +7,7 @@ import httpx
 import ollama
 from langchain_ollama import ChatOllama
 
-DEFAULT_MODEL = os.environ.get("ASSISTANT_MODEL") or "ollama:qwen2.5:3b"
+DEFAULT_MODEL = os.environ.get("ASSISTANT_MODEL") or "ollama:granite4:3b"
 
 
 class ModelError(RuntimeError):

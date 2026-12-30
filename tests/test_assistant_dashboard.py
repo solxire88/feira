@@ -123,7 +123,9 @@ def test_long_result_says_it_is_cut(script):
     assert "Only the first 200 rows." in [c.value for c in page.caption]
 
 
-def test_uses_the_chosen_model(script):
+def test_uses_the_chosen_model(script, monkeypatch):
+    # another default, so the chosen model is not the one selected at the start
+    monkeypatch.setattr("assistant.models.DEFAULT_MODEL", "ollama:other:1b")
     specs = script(AIMessage("CANNOT ANSWER: no."))
     ask_page(model="ollama:granite4:3b")
     assert specs == ["ollama:granite4:3b"]

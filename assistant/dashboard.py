@@ -22,8 +22,8 @@ from assistant.warehouse import Result, Warehouse
 
 # the Feira logo files. They are fixed files of this repository, never model or database text.
 BRAND = Path(__file__).parent / "brand"
-# the local models with results in assistant/eval/results
-LOCAL_MODELS = ("ollama:qwen2.5:3b", "ollama:granite4:3b")
+# local models offered in the list
+LOCAL_MODELS = ("ollama:granite4:3b",)
 # more text in one cell would only slow the browser down
 CELL_CHARS = 2000
 CHART_ROWS = 50

@@ -34,3 +34,6 @@ infrastructure/terraform/state/
 
 # Local tooling / scratch
 temp/
+
+# Assistant evaluation runs
+assistant/eval/results/
