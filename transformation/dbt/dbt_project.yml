@@ -25,3 +25,8 @@ models:
       serving:
         +materialized: table
         +schema: mart_olist
+    # the order stream, off unless asked for: --vars '{streaming: true}'
+    streaming:
+      +enabled: "{{ var('streaming', false) }}"
+      +materialized: table
+      +schema: mart_stream

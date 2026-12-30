@@ -1,0 +1,14 @@
+version: 2
+
+# Loaded by pipelines/load_stream_to_duckdb.py. Only the local DuckDB target has them.
+sources:
+  - name: raw_stream
+    database: "{{ target.database }}"
+    schema: raw_stream
+    tables:
+      - name: order_events
+        description: Every message the stream received, duplicates and broken ones included
+      - name: daily_sales
+        description: Final sales per event day and state, written by Spark
+      - name: replay
+        description: The event time range that was replayed

@@ -1,4 +1,4 @@
-.PHONY: help install lint test dbt-parse up down logs ingest load dbt-run dbt-test local-install local-load local-build ask ask-ui stream-install stream-up stream-replay stream-finish stream-down stream-reset
+.PHONY: help install lint test dbt-parse up down logs ingest load dbt-run dbt-test local-install local-load local-build ask ask-ui stream-install stream-up stream-replay stream-finish stream-check stream-down stream-reset
 
 DATE ?= $(shell date +%F)
 
@@ -29,6 +29,7 @@ help:
 	@echo "  make stream-up      start Kafka and Spark"
 	@echo "  make stream-replay  play the orders into Kafka (ARGS=\"--from 2017-11-20 --to 2017-11-27\")"
 	@echo "  make stream-finish  close the last days, if a replay could not"
+	@echo "  make stream-check   compare the stream with the batch marts (after make local-build)"
 	@echo "  make stream-down    stop them, keep the data"
 	@echo "  make stream-reset   start again from empty (old tables move to data/stream.old-*)"
 
@@ -107,6 +108,11 @@ stream-replay:
 
 stream-finish:
 	python -m streaming.replay --finish
+
+stream-check:
+	python pipelines/load_stream_to_duckdb.py
+	cd transformation/dbt && dbt build --profiles-dir . --target local --vars '{streaming: true}' \
+		--select path:models/streaming source:raw_stream+
 
 stream-down:
 	$(STREAM_COMPOSE) stop
