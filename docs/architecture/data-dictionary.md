@@ -98,3 +98,25 @@ Segment rules:
 | High Value | total spent ≥ 1000 |
 | Mid Value | ≥ 300 |
 | Low Value | otherwise |
+
+## Order stream (local DuckDB only)
+
+Filled by `make stream-check`. These tables are not in BigQuery.
+
+### raw_stream
+Copied from the Delta tables on every run. Times are UTC without a zone.
+
+| Table | Grain | Columns |
+|---|---|---|
+| `order_events` | Kafka message | `raw`, `schema_version`, `event_id`, `event_type`, `event_time`, `sent_at`, `order_id`, `customer_state`, `item_count`, `order_value`, `estimated_delivery_at`, `kafka_topic`, `kafka_partition`, `kafka_offset`, `kafka_timestamp`, `is_valid` |
+| `daily_sales` | day and state | `sales_date`, `customer_state`, `orders_placed`, `order_value`, `orders_delivered`, `orders_canceled` |
+| `replay` | one row | `range_start`, `range_end` of the replay; null means open |
+
+`item_count`, `order_value` and `estimated_delivery_at` are filled on `purchased` events only.
+
+### mart_stream
+
+| Model | Grain | Columns |
+|---|---|---|
+| `stg_order_events` | `event_id` | valid events without the end marker; the first copy of a duplicate is kept |
+| `stream_orders` | order | `order_id`, `customer_state`, `purchased_at`, `approved_at`, `shipped_at`, `delivered_at`, `canceled_at`, `order_value` |

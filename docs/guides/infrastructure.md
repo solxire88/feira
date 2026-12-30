@@ -26,8 +26,8 @@ Service accounts are read with `data` sources, so create them first with `GCP_PR
 ```bash
 cd infrastructure/terraform
 terraform init
-terraform plan  -var-file=dev.tfvars
-terraform apply -var-file=dev.tfvars
+terraform plan  -var-file=environments/dev.tfvars
+terraform apply -var-file=environments/dev.tfvars
 ```
 The provider impersonates the pipeline service account, so your user needs `roles/iam.serviceAccountTokenCreator` on it.
 

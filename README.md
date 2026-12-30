@@ -226,7 +226,7 @@ feira/
 
 Why it is laid out this way:
 
-- **Folders named by job, not by tool.** `infrastructure/`, `orchestration/`, `transformation/`, and `pipelines/` each answer one question (where does it run, when, how is data shaped, how does it move, is it correct), so a tool can be swapped without renaming the layout.
+- **Folders named by job, not by tool.** `infrastructure/`, `orchestration/`, `transformation/`, and `pipelines/` each answer one question (where does it run, when, how is data shaped, how does it move), so a tool can be swapped without renaming the layout.
 - **Logic stays out of the scheduler.** DAGs only call `pipelines/` and `transformation/dbt/`, so every step also runs from a laptop with `--dry-run` or `--date`.
 - **Folder equals dbt layer.** `dbt_project.yml` sets materialization and dataset per folder, so where a model lives decides how it is built.
 

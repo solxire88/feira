@@ -7,6 +7,7 @@
 | [guides/setup.md](guides/setup.md) | Run the pipeline locally, step by step |
 | [guides/infrastructure.md](guides/infrastructure.md) | Terraform modules, datasets, buckets, IAM |
 | [guides/testing-and-quality.md](guides/testing-and-quality.md) | dbt tests, load validation, what is not covered yet |
+| [../streaming/README.md](../streaming/README.md) | The order replay: run it, what it guarantees, recovery |
 | [decisions/](decisions/) | Architecture decision records (ADRs) |
 | [runbooks/pipeline-recovery.md](runbooks/pipeline-recovery.md) | Re-run or repair a failed run |
 | [runbooks/incident-response.md](runbooks/incident-response.md) | Triage by symptom |

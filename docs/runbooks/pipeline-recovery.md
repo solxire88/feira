@@ -28,3 +28,14 @@ Marts are full tables; staging views need no rebuild.
 1. Row counts in `raw_olist` match expected.
 2. `dbt test` passes.
 3. `mart_sales_summary` has the expected months.
+
+## Order stream
+
+| Situation | Do |
+|---|---|
+| Spark stopped during a replay | `make stream-up`. It continues from its checkpoints |
+| The replay gave up waiting for Spark | Get Spark running, then `make stream-finish` to close the last days |
+| The replay was stopped with Ctrl-C | `make stream-reset`, `make stream-up`, then replay again |
+| Start another replay | `make stream-reset`, `make stream-up` |
+
+`make stream-down` stops the containers and keeps them, with the topic. `make stream-reset` removes them and moves `data/stream` to `data/stream.old-*`; delete old folders yourself.

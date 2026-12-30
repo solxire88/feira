@@ -8,3 +8,4 @@
 | [004](ADR-004-thin-dags.md) | Thin DAGs, logic in scripts and dbt |
 | [005](ADR-005-terraform-impersonation.md) | Terraform via service-account impersonation |
 | [006](ADR-006-python-over-airbyte.md) | Python scripts instead of Airbyte for ingestion |
+| [007](ADR-007-order-replay-stream.md) | Replay the orders through Kafka, Spark and Delta Lake |
