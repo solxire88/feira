@@ -1,12 +1,35 @@
 """The streaming application. Runs in the Spark container, see streaming/docker-compose.yml."""
+import json
 import os
 
 from pyspark.sql import SparkSession
+from pyspark.sql.streaming import StreamingQueryListener
 
+from streaming import progress
 from streaming.events import TOPIC
 from streaming.spark import transforms
 
 TRIGGER = "5 seconds"
+
+
+class ProgressFile(StreamingQueryListener):
+    """Writes one line per batch, for the replay command and the live page."""
+
+    def __init__(self, stream_dir):
+        self.stream_dir = stream_dir
+
+    def onQueryStarted(self, event):
+        pass
+
+    def onQueryProgress(self, event):
+        report = json.loads(event.progress.json)
+        progress.append(self.stream_dir, progress.summarise(report))
+
+    def onQueryIdle(self, event):
+        pass
+
+    def onQueryTerminated(self, event):
+        pass
 
 
 def build_session() -> SparkSession:
@@ -53,8 +76,11 @@ def main():
     stream_dir = os.environ.get("STREAM_DIR", "/data/stream")
     spark = build_session()
     spark.sparkContext.setLogLevel("WARN")
+    spark.streams.addListener(ProgressFile(stream_dir))
     # every message, one file per batch
     start(read_events(spark, bootstrap).coalesce(1), "order_events", stream_dir)
+    # reads Kafka itself: a Delta stream would read old files in file order, not event order
+    start(transforms.daily_sales(read_events(spark, bootstrap)), "daily_sales", stream_dir)
     spark.streams.awaitAnyTermination()
 
 

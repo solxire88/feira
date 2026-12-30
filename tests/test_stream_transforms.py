@@ -71,3 +71,66 @@ def test_a_bad_message_is_kept_and_marked(spark, value):
     assert len(rows) == 1
     assert rows[0].is_valid is False
     assert rows[0].raw == value
+
+
+def _run(spark, folder, batches):
+    """Run the daily sales query over the batches, one micro-batch per batch.
+
+    Every call starts the query again from its checkpoint, like a restart.
+    """
+    source = folder / "in"
+    source.mkdir(exist_ok=True)
+    first = len(list(source.iterdir()))
+    for number, values in enumerate(batches, start=first):
+        (source / f"{number:03d}.txt").write_text("\n".join(values) + "\n")
+        os.utime(source / f"{number:03d}.txt", (number + 1, number + 1))  # read in this order
+    kafka = (spark.readStream.schema("value string").option("maxFilesPerTrigger", 1)
+             .text(str(source))
+             .selectExpr("cast(value as binary) as value", "'t' as topic", "0 as partition",
+                         "0L as offset", "current_timestamp() as timestamp"))
+    query = (transforms.daily_sales(transforms.parse_events(kafka))
+             .writeStream.format("parquet")
+             .option("checkpointLocation", str(folder / "checkpoint"))
+             .trigger(availableNow=True)
+             .start(str(folder / "out")))
+    assert query.awaitTermination(120)
+    rows = spark.read.parquet(str(folder / "out")).collect()
+    return sorted((str(r.sales_date), r.customer_state, r.orders_placed, str(r.order_value),
+                   r.orders_delivered, r.orders_canceled) for r in rows)
+
+
+END = event("replay_finished", "replay_finished", "2017-11-30T00:00:00Z", state=None)
+FIRST_DAYS = [
+    event("o1", "purchased", "2017-11-20T10:00:00Z", value="100.00"),
+    event("o2", "purchased", "2017-11-20T11:00:00Z", state="RJ", value="20.50"),
+    "not json",
+]
+NEXT_DAYS = [
+    event("o1", "purchased", "2017-11-20T10:00:00Z", value="100.00"),  # sent twice
+    event("o3", "purchased", "2017-11-21T12:00:00Z", value="7.00"),
+    # 24 hours behind the newest event
+    event("o4", "purchased", "2017-11-20T12:00:00Z", value="1.00"),
+    event("o1", "delivered", "2017-11-22T09:00:00Z"),
+    event("o2", "canceled", "2017-11-22T09:00:00Z", state="RJ"),
+]
+EXPECTED = [
+    ("2017-11-20", "RJ", 1, "20.50", 0, 0),
+    ("2017-11-20", "SP", 2, "101.00", 0, 0),
+    ("2017-11-21", "SP", 1, "7.00", 0, 0),
+    ("2017-11-22", "RJ", 0, "0.00", 0, 1),
+    ("2017-11-22", "SP", 0, "0.00", 1, 0),
+]
+
+
+def test_duplicates_and_late_events_end_in_the_right_days(spark, tmp_path):
+    assert _run(spark, tmp_path, [FIRST_DAYS, NEXT_DAYS, [END]]) == EXPECTED
+
+
+def test_a_day_is_written_only_when_it_is_final(spark, tmp_path):
+    assert _run(spark, tmp_path, [FIRST_DAYS, NEXT_DAYS]) == []
+
+
+def test_a_restart_gives_the_same_result_as_one_run(spark, tmp_path):
+    _run(spark, tmp_path, [FIRST_DAYS])
+    _run(spark, tmp_path, [NEXT_DAYS])
+    assert _run(spark, tmp_path, [[END]]) == EXPECTED

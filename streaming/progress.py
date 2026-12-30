@@ -25,3 +25,26 @@ def spark_has_read(progress, offsets: dict) -> bool:
         return False
     read = done[-1]["end_offsets"]
     return all(int(read.get(str(partition), 0)) >= end for partition, end in offsets.items())
+
+
+def summarise(report: dict) -> dict:
+    """The parts of a Spark progress report that are kept."""
+    operators = report.get("stateOperators") or []
+    end = (report.get("sources") or [{}])[0].get("endOffset")
+    end = json.loads(end) if isinstance(end, str) else end or {}
+    return {
+        "query": report.get("name"),
+        "batch": report.get("batchId"),
+        "at": report.get("timestamp"),
+        "input_rows": report.get("numInputRows", 0),
+        "rows_per_second": report.get("processedRowsPerSecond", 0),
+        "watermark": (report.get("eventTime") or {}).get("watermark"),
+        "state_rows": sum(o.get("numRowsTotal", 0) for o in operators),
+        "dropped_by_watermark": sum(o.get("numRowsDroppedByWatermark", 0) for o in operators),
+        "end_offsets": next(iter(end.values()), {}),
+    }
+
+
+def append(stream_dir, line: dict) -> None:
+    with open(Path(stream_dir) / FILE, "a") as file:
+        file.write(json.dumps(line) + "\n")

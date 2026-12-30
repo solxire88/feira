@@ -5,7 +5,7 @@ import pytest
 
 from streaming import replay
 from streaming.events import Message
-from streaming.progress import read_progress, spark_has_read
+from streaming.progress import read_progress, spark_has_read, summarise
 
 
 class FakeClock:
@@ -106,3 +106,20 @@ def test_no_kafka_gives_one_clear_line(tmp_path):
     pytest.importorskip("confluent_kafka")
     with pytest.raises(SystemExit, match="make stream-up"):
         replay.connect("localhost:1", timeout=1)
+
+
+def test_a_progress_line_keeps_what_the_replay_and_the_page_need():
+    report = {
+        "name": "daily_sales", "batchId": 3, "timestamp": "2026-01-01T00:00:00Z",
+        "numInputRows": 10, "processedRowsPerSecond": 5.0,
+        "eventTime": {"watermark": "2017-11-20T00:00:00.000Z"},
+        "stateOperators": [{"numRowsTotal": 4, "numRowsDroppedByWatermark": 1},
+                           {"numRowsTotal": 2, "numRowsDroppedByWatermark": 0}],
+        "sources": [{"endOffset": {"olist.order-events.v1": {"0": 7}}}],
+    }
+    assert summarise(report) == {
+        "query": "daily_sales", "batch": 3, "at": "2026-01-01T00:00:00Z", "input_rows": 10,
+        "rows_per_second": 5.0, "watermark": "2017-11-20T00:00:00.000Z", "state_rows": 6,
+        "dropped_by_watermark": 1, "end_offsets": {"0": 7},
+    }
+    assert summarise({"name": "daily_sales", "sources": [{"endOffset": None}]})["end_offsets"] == {}
