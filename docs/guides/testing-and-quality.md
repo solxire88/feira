@@ -6,12 +6,14 @@
 |---|---|
 | `python` | `ruff` lint and `pytest tests` |
 | `dags` | Installs Airflow 2.10.3 and runs `orchestration/airflow/tests`: every DAG imports, schedules and task order are right |
-| `dbt` | `dbt deps` and `dbt parse`, so refs, sources, macros and YAML all resolve |
+| `dbt` | `dbt deps` and `dbt parse`, with the stream models off and on, so refs, sources, macros and YAML all resolve |
+| `streaming` | Installs Java 17 and `requirements/streaming.txt`, then runs `tests/test_stream_*.py` |
 | `terraform` | `terraform fmt -check` and `terraform validate` |
 
 Run locally: `make lint`, `make test`, `make dbt-parse`.
 
 ## Python tests (`tests/`)
+- `test_stream_*.py`: the order replay (events, pacing and end marker, Spark transforms, loader, live page). Skipped when their packages are not installed, so the `streaming` job runs them.
 - `test_assistant_*.py`: the text-to-SQL assistant (SQL guard, tools, agent, command line, browser page, evaluation) with a scripted model, so no LLM is needed. Skipped when its packages are not installed.
 - `test_metabase_dashboard.py`: cards fit the grid, each query reads one existing mart, filters are declared and used.
 - `test_table_lists.py`: the table list and expected row counts match between the two scripts, the SQL schema and the dbt sources.
@@ -39,8 +41,18 @@ Run locally: `make lint`, `make test`, `make dbt-parse`.
 
 Run: `make dbt-test`.
 
+## Stream checks
+`make stream-check` loads the stream tables into DuckDB and compares them with the batch marts. Run it after `make local-build` and a finished replay.
+
+| Test | Compares |
+|---|---|
+| `assert_stream_orders_match_batch` | each order's state, event timestamps, value and cancellation with `fact_orders` |
+| `assert_stream_daily_matches_batch` | per day and state: orders placed, delivered and canceled, and order value |
+
+Both fail on an empty stream. The full path through Kafka and Spark has been run on made-up data, not yet on the Olist files. CI does not start Kafka or the containers.
+
 ## Not covered
 - No run against a live GCP project in CI (needs credentials).
-- No data-quality framework beyond dbt tests (Great Expectations is on the roadmap).
+- No data-quality framework beyond dbt tests.
 - `dim_customer` is unique on `customer_id`, not on `customer_key` (`customer_unique_id`). `mart_customer_intelligence` is unique on `customer_key`.
 - Expected row counts are hard-coded to the static Olist dataset.

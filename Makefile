@@ -1,4 +1,4 @@
-.PHONY: help install lint test dbt-parse up down logs ingest load dbt-run dbt-test local-install local-load local-build ask ask-ui
+.PHONY: help install lint test dbt-parse up down logs ingest load dbt-run dbt-test local-install local-load local-build ask ask-ui stream-install stream-up stream-replay stream-finish stream-live stream-check stream-down stream-reset
 
 DATE ?= $(shell date +%F)
 
@@ -23,12 +23,22 @@ help:
 	@echo "  make local-build    build and test all models on DuckDB"
 	@echo "  make ask            ask the data a question (Q=\"...\")"
 	@echo "  make ask-ui         ask the data in a browser (DB=data/olist.duckdb)"
+	@echo ""
+	@echo "Order stream (needs Docker):"
+	@echo "  make stream-install install the stream's Python packages"
+	@echo "  make stream-up      start Kafka and Spark"
+	@echo "  make stream-replay  play the orders into Kafka (ARGS=\"--from 2017-11-20 --to 2017-11-27\")"
+	@echo "  make stream-live    watch the replay in a browser"
+	@echo "  make stream-finish  close the last days, if a replay could not"
+	@echo "  make stream-check   compare the stream with the batch marts (after make local-build)"
+	@echo "  make stream-down    stop them, keep the data"
+	@echo "  make stream-reset   start again from empty (old tables move to data/stream.old-*)"
 
 install:
 	./ops/setup_env.sh
 
 lint:
-	ruff check pipelines orchestration tests
+	ruff check pipelines orchestration tests streaming
 
 test:
 	pytest tests orchestration/airflow/tests -q
@@ -76,3 +86,42 @@ ask:
 DB ?= data/olist.duckdb
 ask-ui:
 	ASSISTANT_DB="$(DB)" python -m streamlit run assistant/dashboard.py
+
+STREAM_COMPOSE = STREAM_UID=$(shell id -u) STREAM_GID=$(shell id -g) docker compose -f streaming/docker-compose.yml
+STREAM_TOPIC = olist.order-events.v1
+# below this a container would be killed for memory
+STREAM_MIN_MB ?= 4500
+
+stream-up:
+	@awk -v need=$(STREAM_MIN_MB) '/MemAvailable/ { have = int($$2 / 1024); if (have < need) { \
+		printf "Only %d MB of memory is free, %d MB is needed. Stop Airflow, Metabase or Ollama.\n", have, need; exit 1 } }' /proc/meminfo
+	mkdir -p data/stream
+	$(STREAM_COMPOSE) up -d --wait kafka
+	$(STREAM_COMPOSE) exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:19092 \
+		--create --if-not-exists --topic $(STREAM_TOPIC) --partitions 3 --replication-factor 1
+	$(STREAM_COMPOSE) up -d --build spark
+
+stream-install:
+	pip install -r requirements/streaming.txt
+
+stream-replay:
+	python -m streaming.replay $(ARGS)
+
+stream-finish:
+	python -m streaming.replay --finish
+
+stream-live:
+	python -m streamlit run streaming/live.py
+
+stream-check:
+	python pipelines/load_stream_to_duckdb.py
+	cd transformation/dbt && dbt build --profiles-dir . --target local --vars '{streaming: true}' \
+		--select path:models/streaming source:raw_stream+
+
+stream-down:
+	$(STREAM_COMPOSE) stop
+
+# the topic lives in the Kafka container, the checkpoints and tables in data/stream
+stream-reset:
+	$(STREAM_COMPOSE) down
+	if [ -d data/stream ]; then mv data/stream data/stream.old-$$(date +%Y%m%d-%H%M%S); fi

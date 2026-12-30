@@ -15,6 +15,9 @@ Tables are in schemas `raw_olist`, `stg_olist` and `mart_olist` of `data/olist.d
 
 A few functions differ between BigQuery and DuckDB. They are wrapped in `transformation/dbt/macros/cross_db.sql`.
 
+## Order stream (Kafka and Spark)
+Needs Docker with Compose, about 4.5 GB of free memory and the DuckDB build above. The steps are in [streaming/README.md](../../streaming/README.md).
+
 ## BigQuery sandbox (no credit card)
 Runs the warehouse part on real BigQuery without a billing account. Data goes straight from Postgres to BigQuery, so Cloud Storage, Airflow and Terraform are not part of this path.
 
@@ -45,7 +48,7 @@ Docker + Compose, a GCP project, a service account key for the pipeline account,
 cp .env.example .env      # fill GCP project, buckets, Postgres and Airflow values
 mkdir -p credentials      # put the service-account key here (gitignored)
 ```
-Set `GOOGLE_APPLICATION_CREDENTIALS` in `.env` to the container path of the key. `.env.example` lists every variable the stack reads, with commands to generate the Airflow keys.
+Set `GOOGLE_APPLICATION_CREDENTIALS` in `.env` to the container path of the key. `.env.example` lists every variable the project reads, with commands to generate the Airflow keys. Docker Compose and the pipeline scripts read `.env`; for the assistant, the Metabase script, dbt and the stream, export the variable in your shell.
 
 ```bash
 cp transformation/dbt/profiles.yml.example transformation/dbt/profiles.yml   # gitignored; edit project and key path

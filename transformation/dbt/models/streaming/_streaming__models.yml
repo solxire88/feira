@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: stg_order_events
+    description: Valid order events, one row per event_id
+    columns:
+      - name: event_id
+        tests: [unique, not_null]
+      - name: order_id
+        tests: [not_null]
+
+  - name: stream_orders
+    description: One row per order, rebuilt from the events
+    columns:
+      - name: order_id
+        tests: [unique, not_null]

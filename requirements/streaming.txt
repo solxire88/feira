@@ -1,0 +1,10 @@
+# The order stream. Kafka and Spark themselves run in Docker.
+
+confluent-kafka==2.16.2
+# only for the tests of the Spark code, which need Java 17 or newer
+pyspark==4.2.1
+duckdb==1.5.6
+deltalake==1.7.0
+# the live page
+streamlit==1.65.0
+pandas==2.2.3

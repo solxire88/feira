@@ -14,6 +14,11 @@ Triage by symptom.
 | dbt: dataset not found | Terraform not applied | Apply infra, confirm datasets exist |
 | dbt: timestamp values look like 1970 | Staging conversion bypassed | Check epoch conversion in the staging model |
 | Duplicate keys in staging tests | Raw table loaded twice or source duplicates | Confirm `WRITE_TRUNCATE` ran; inspect source |
+| `make stream-up`: not enough free memory | Other services use it | Stop Airflow, Metabase or Ollama |
+| Replay: topic already holds a replay | A second run without a reset | `make stream-reset`, `make stream-up` |
+| `stream-check`: cannot open the DuckDB file | The assistant page has it open | Close `make ask-ui` |
+| `stream-check` fails on daily totals only | Last days still open, or events too late for the watermark | Wait a few seconds or run `make stream-finish`, then check again |
+| Spark stops after containers were removed | Checkpoints no longer match the topic | `make stream-reset`, then replay |
 
 ## Escalation checklist
 1. Capture the failing task log and run date.

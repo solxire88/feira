@@ -1,6 +1,6 @@
 # System design
 
-Batch ELT platform for the Olist Brazilian e-commerce dataset. PostgreSQL is the source, BigQuery the warehouse, dbt the transform layer, Airflow the scheduler.
+Data platform for the Olist Brazilian e-commerce dataset. The daily batch pipeline has PostgreSQL as the source, BigQuery as the warehouse, dbt as the transform layer and Airflow as the scheduler. Two parts run on your machine beside it: a [replay of the orders as a stream](#order-stream) and a [question assistant](#assistant).
 
 ## Data flow
 
@@ -58,6 +58,34 @@ olist_master  (0 2 * * *)
 
 Defaults: 2 retries, 5 min delay, 2 h execution timeout. Child DAGs can be triggered by hand for partial re-runs.
 
+## Order stream
+
+Runs on your machine, not in Google Cloud. It replays the historical orders; it is not a live source.
+
+```
+Olist CSVs
+   │  streaming/replay.py          (events in time order, faster than real time)
+   ▼
+Kafka topic olist.order-events.v1  (3 partitions, key = order_id)
+   │  streaming/spark/job.py       (two queries, one batch every 5 seconds)
+   ▼
+Delta tables order_events, daily_sales   (data/stream/)
+   ├──▶ streaming/live.py                (Streamlit page)
+   └──▶ pipelines/load_stream_to_duckdb.py ──▶ DuckDB raw_stream ──dbt──▶ checks against mart_olist
+```
+
+- **Events:** `purchased`, `approved`, `shipped`, `delivered`, `canceled`. The source has no cancellation time, so the replay sets one an hour after the order's last known step. Late, duplicate and broken messages are mixed in.
+- **`order_events`:** every message, including broken ones (`is_valid = false`) and duplicates.
+- **`daily_sales`:** totals per day and state. Duplicates are removed by `event_id`. A day is written once, when an event more than 3 days past its end has arrived. Events older than that watermark may be left out.
+- **Restarts:** each query keeps a checkpoint in `data/stream/checkpoints/` and continues from it.
+- **End of a replay:** an end marker moves the watermark so the last days close. It is sent only after Spark has read the whole topic.
+
+Design reasons are in [ADR-007](../decisions/ADR-007-order-replay-stream.md); how to run it is in [streaming/README.md](../../streaming/README.md).
+
+## Assistant
+
+`assistant/` turns a question into one SQL query over `mart_olist` in `data/olist.duckdb`, then answers from the result. It has a command line (`make ask`) and a Streamlit page (`make ask-ui`). Only a single `SELECT` over `mart_olist` is accepted, and it runs in a separate process on a read-only connection with limits on time, memory and rows. The model is a local Ollama model by default; `ASSISTANT_MODEL` picks another. It does not read BigQuery or the stream tables.
+
 ## Environments
 
 | Service | Host port | Purpose |
@@ -66,6 +94,13 @@ Defaults: 2 retries, 5 min delay, 2 h execution timeout. Child DAGs can be trigg
 | `airflow-postgres` | 5434 | Airflow metadata |
 | `airflow-webserver` | 8080 | UI |
 | `airflow-scheduler` | – | scheduling |
+
+The stream has its own Compose file, `streaming/docker-compose.yml`. Both ports listen on this machine only.
+
+| Service | Host port | Memory limit | Purpose |
+|---|---|---|---|
+| `kafka` | 9092 | 768 MB | event topic |
+| `spark` | 4040 | 2.5 GB | streaming job and its web page |
 
 Scripts mount at `/opt/airflow/scripts`, dbt at `/opt/airflow/dbt`.
 
