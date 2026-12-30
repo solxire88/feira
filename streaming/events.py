@@ -8,8 +8,6 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
-import duckdb
-
 TOPIC = "olist.order-events.v1"
 SCHEMA_VERSION = 1
 END_OF_REPLAY = "replay_finished"
@@ -37,6 +35,8 @@ class Message:
 
 
 def _orders(csv_dir):
+    import duckdb  # not in the Spark image, which only needs the constants above
+
     csv_dir = Path(csv_dir)
 
     def table(name):

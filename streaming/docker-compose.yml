@@ -60,5 +60,6 @@ services:
       - -c
       - >-
         exec /opt/entrypoint.sh driver --master "local[2]" --driver-memory 1536m
+        --conf spark.driver.host=127.0.0.1 --conf spark.jars.ivy=/tmp/.ivy2
         --jars "$$(ls /opt/spark/extra-jars/*.jar | paste -sd, -)"
         /app/streaming/spark/job.py
