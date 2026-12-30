@@ -1,3 +1,4 @@
+import os
 from datetime import timedelta
 
 DEFAULT_ARGS = {
@@ -18,5 +19,6 @@ DAG_LOAD_BQ   = "olist_load_bq"
 DAG_DBT       = "olist_dbt"
 DAG_MASTER    = "olist_master"
 
-SCRIPTS_DIR = "/opt/airflow/scripts"
-DBT_DIR     = "/opt/airflow/dbt"
+# the paths inside the Airflow image; set the variables to run tasks outside it
+SCRIPTS_DIR = os.getenv("OLIST_SCRIPTS_DIR", "/opt/airflow/scripts")
+DBT_DIR     = os.getenv("OLIST_DBT_DIR",     "/opt/airflow/dbt")

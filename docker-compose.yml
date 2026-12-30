@@ -81,10 +81,12 @@ services:
     command:
       - -c
       - |
+        set -e
         airflow db migrate
         airflow users create \
           --username ${AIRFLOW_ADMIN_USERNAME} \
           --password ${AIRFLOW_ADMIN_PASSWORD} \
+          --firstname Olist \
           --lastname User \
           --role Admin \
           --email admin@example.com
@@ -97,6 +99,11 @@ services:
   airflow-webserver:
     <<: *airflow-common
     container_name: airflow-webserver
+    depends_on:
+      olist-postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
     command: webserver
     ports:
       - "8080:8080"
@@ -110,6 +117,11 @@ services:
   airflow-scheduler:
     <<: *airflow-common
     container_name: airflow-scheduler
+    depends_on:
+      olist-postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
     command: scheduler
     restart: unless-stopped
 

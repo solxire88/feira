@@ -3,7 +3,7 @@ import os
 from datetime import datetime
 from airflow.decorators import dag, task
 from airflow.operators.bash import BashOperator
-from utils.dag_utils import DEFAULT_ARGS, MANUAL_SCHEDULE
+from utils.dag_utils import DEFAULT_ARGS, MANUAL_SCHEDULE, SCRIPTS_DIR
 
 TABLES = [
     "orders", "customers", "order_items", "order_payments",
@@ -22,7 +22,7 @@ def olist_ingestion_dag():
 
     check_postgres = BashOperator(
         task_id="check_postgres_connection",
-        bash_command="python /opt/airflow/scripts/check_connections.py --check postgres",
+        bash_command=f"python {SCRIPTS_DIR}/check_connections.py --check postgres",
         env={
             "POSTGRES_HOST":     os.getenv("POSTGRES_HOST",     "olist-postgres"),
             "POSTGRES_PORT":     os.getenv("POSTGRES_PORT",     "5432"),
@@ -30,21 +30,22 @@ def olist_ingestion_dag():
             "POSTGRES_USER":     os.getenv("POSTGRES_USER",     "olist_user"),
             "POSTGRES_PASSWORD": os.getenv("POSTGRES_PASSWORD", "olist_pass"),
         },
+        append_env=True,
     )
 
     check_gcs = BashOperator(
         task_id="check_gcs_connection",
-        bash_command="python /opt/airflow/scripts/check_connections.py --check gcs",
+        bash_command=f"python {SCRIPTS_DIR}/check_connections.py --check gcs",
         env={
             "GCP_PROJECT_ID": os.getenv("GCP_PROJECT_ID", "olist-platform"),
             "GCS_BUCKET_RAW": os.getenv("GCS_BUCKET_RAW", "olist-raw-dev"),
-            "GOOGLE_APPLICATION_CREDENTIALS": os.getenv("GOOGLE_APPLICATION_CREDENTIALS", ""),
         },
+        append_env=True,
     )
 
     run_ingestion = BashOperator(
         task_id="run_postgres_to_gcs",
-        bash_command="python /opt/airflow/scripts/postgres_to_gcs.py --date {{ ds }}",
+        bash_command=f"python {SCRIPTS_DIR}/postgres_to_gcs.py --date {{{{ ds }}}}",
         env={
             "POSTGRES_HOST":                 os.getenv("POSTGRES_HOST",     "olist-postgres"),
             "POSTGRES_PORT":                 os.getenv("POSTGRES_PORT",     "5432"),
@@ -53,8 +54,8 @@ def olist_ingestion_dag():
             "POSTGRES_PASSWORD":             os.getenv("POSTGRES_PASSWORD", "olist_pass"),
             "GCP_PROJECT_ID":                os.getenv("GCP_PROJECT_ID",    "olist-platform"),
             "GCS_BUCKET_RAW":                os.getenv("GCS_BUCKET_RAW",    "olist-raw-dev"),
-            "GOOGLE_APPLICATION_CREDENTIALS": os.getenv("GOOGLE_APPLICATION_CREDENTIALS", ""),
         },
+        append_env=True,
     )
 
     @task

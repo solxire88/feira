@@ -76,6 +76,14 @@ def get_pg_connection():
     return psycopg2.connect(**PG_CONFIG)
 
 
+def make_gcs_client() -> storage.Client:
+    """Uses the key file in GOOGLE_APPLICATION_CREDENTIALS, or your gcloud sign-in."""
+    # an empty value would be read as a file name
+    if not os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "x").strip():
+        del os.environ["GOOGLE_APPLICATION_CREDENTIALS"]
+    return storage.Client(project=GCS_PROJECT)
+
+
 def read_table(conn, schema: str, table: str) -> pd.DataFrame:
     """Read one table into a DataFrame."""
     query = f'SELECT * FROM "{schema}"."{table}"'
@@ -226,13 +234,7 @@ def main():
     if not dry_run:
         log.info("\n☁️  Connecting to GCS...")
         try:
-            creds_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "").strip()
-            if creds_path:
-                from google.oauth2 import service_account as _sa
-                _creds = _sa.Credentials.from_service_account_file(creds_path)
-                gcs_client = storage.Client(project=GCS_PROJECT, credentials=_creds)
-            else:
-                raise ValueError("GOOGLE_APPLICATION_CREDENTIALS env var is not set or empty")
+            gcs_client = make_gcs_client()
             # Fail early if the bucket is not reachable
             bucket = gcs_client.bucket(GCS_BUCKET)
             bucket.reload()
