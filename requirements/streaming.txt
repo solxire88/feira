@@ -5,3 +5,6 @@ confluent-kafka==2.16.2
 pyspark==4.2.1
 duckdb==1.5.6
 deltalake==1.7.0
+# the live page
+streamlit==1.65.0
+pandas==2.2.3

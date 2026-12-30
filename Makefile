@@ -1,4 +1,4 @@
-.PHONY: help install lint test dbt-parse up down logs ingest load dbt-run dbt-test local-install local-load local-build ask ask-ui stream-install stream-up stream-replay stream-finish stream-check stream-down stream-reset
+.PHONY: help install lint test dbt-parse up down logs ingest load dbt-run dbt-test local-install local-load local-build ask ask-ui stream-install stream-up stream-replay stream-finish stream-live stream-check stream-down stream-reset
 
 DATE ?= $(shell date +%F)
 
@@ -28,6 +28,7 @@ help:
 	@echo "  make stream-install install the stream's Python packages"
 	@echo "  make stream-up      start Kafka and Spark"
 	@echo "  make stream-replay  play the orders into Kafka (ARGS=\"--from 2017-11-20 --to 2017-11-27\")"
+	@echo "  make stream-live    watch the replay in a browser"
 	@echo "  make stream-finish  close the last days, if a replay could not"
 	@echo "  make stream-check   compare the stream with the batch marts (after make local-build)"
 	@echo "  make stream-down    stop them, keep the data"
@@ -108,6 +109,9 @@ stream-replay:
 
 stream-finish:
 	python -m streaming.replay --finish
+
+stream-live:
+	python -m streamlit run streaming/live.py
 
 stream-check:
 	python pipelines/load_stream_to_duckdb.py
