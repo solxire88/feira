@@ -42,8 +42,7 @@ def main() -> None:
             "Model",
             list(dict.fromkeys((DEFAULT_MODEL, *LOCAL_MODELS))),
             accept_new_options=True,
-            help="ollama:<name> runs on this machine. claude:<name> sends the question and "
-            "query results to Anthropic and needs ANTHROPIC_API_KEY.",
+            help="ollama:<name> runs on this machine.",
         )
         submitted = st.form_submit_button("Ask", type="primary")
 

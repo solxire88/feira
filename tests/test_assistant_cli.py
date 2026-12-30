@@ -7,7 +7,6 @@ import pytest
 
 pytest.importorskip("langgraph")
 
-import anthropic  # noqa: E402
 import httpx  # noqa: E402
 import ollama  # noqa: E402
 from assistant_fakes import ScriptedModel, call  # noqa: E402
@@ -35,20 +34,7 @@ def test_ollama_spec_keeps_the_tag():
     assert (m.model, m.temperature, m.num_ctx) == ("qwen2.5:3b", 0, 8192)
 
 
-def test_claude_has_no_sampling_settings(monkeypatch):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
-    m = make_model("claude:claude-opus-5-6")
-    assert (m.model, m.max_tokens) == ("claude-opus-5-6", 8000)
-    assert (m.temperature, m.top_p, m.top_k) == (None, None, None)
-
-
-def test_claude_needs_a_key(monkeypatch):
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    with pytest.raises(ModelError, match="ANTHROPIC_API_KEY"):
-        make_model("claude:claude-opus-5-6")
-
-
-@pytest.mark.parametrize("spec", ["gpt", "ollama:", "claude:", "openai:gpt"])
+@pytest.mark.parametrize("spec", ["gpt", "ollama:", "other:x", "openai:gpt"])
 def test_unknown_spec(spec):
     with pytest.raises(ModelError, match="ollama:"):
         make_model(spec)
@@ -70,7 +56,7 @@ def test_explain_other_errors_on_one_line():
     request = httpx.Request("POST", "https://example.invalid")
     for error in (
         ollama.ResponseError("x does not support tools\nsecond line", 400),
-        anthropic.APIConnectionError(message="no\nnetwork", request=request),
+        httpx.ReadError("no\nnetwork", request=request),
     ):
         line = explain(error, "ollama:x")
         assert "\n" not in line and "ollama pull" not in line

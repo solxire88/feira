@@ -7,7 +7,6 @@ import re
 import sys
 from pathlib import Path
 
-import anthropic
 import httpx
 import ollama
 import yaml
@@ -28,7 +27,6 @@ STOP_ERRORS = (
     ConnectionError,
     httpx.HTTPError,
     ollama.ResponseError,
-    anthropic.APIError,
 )
 # Ollama's error when the model writes a tool call that is not valid: that is a wrong answer
 BAD_TOOL_CALL = "error parsing tool call: raw="
@@ -44,7 +42,7 @@ def load_questions() -> list[dict]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m assistant.eval.run", description=__doc__)
-    parser.add_argument("--model", required=True, help="ollama:<name> or claude:<name>")
+    parser.add_argument("--model", required=True, help="ollama:<name>")
     parser.add_argument("--mode", choices=("agent", "baseline"), default="agent")
     parser.add_argument(
         "--split", choices=("dev", "test", "all"), default="dev", help="default: %(default)s"

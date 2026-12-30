@@ -1,5 +1,5 @@
 [server]
-# the page runs queries and can use your API key, so only this machine may reach it
+# the page runs queries and has no login, so only this machine may reach it
 address = "127.0.0.1"
 # serves assistant/static, so the fonts come from this machine and not from a font service
 enableStaticServing = true

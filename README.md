@@ -230,7 +230,7 @@ make ask-ui                                                # browser page on htt
 
 The page shows the answer, the SQL that ran, the rows, a chart for a simple label and number result, and each tool call. A reply that is not an answer (refused, gave up, no query) is marked as such. It listens on this machine only.
 
-The model is `ollama:<name>` or `claude:<name>`. Set the default with `ASSISTANT_MODEL` (else `ollama:qwen2.5:3b`), and use `make ask-ui DB=<file>` for another database. A Claude model needs `ANTHROPIC_API_KEY`, and sends the question, table descriptions and query results to Anthropic.
+The model is `ollama:<name>` and runs on this machine. Set the default with `ASSISTANT_MODEL` (else `ollama:qwen2.5:3b`), and use `make ask-ui DB=<file>` for another database.
 
 Model SQL is checked (one `SELECT` over `mart_olist` only) and runs in a separate process on a read-only connection, with limits on time, memory and rows.
 

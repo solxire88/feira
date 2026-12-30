@@ -4,7 +4,6 @@ import argparse
 import re
 import sys
 
-import anthropic
 import duckdb
 import httpx
 import ollama
@@ -20,7 +19,6 @@ ERRORS = (
     ConnectionError,
     httpx.HTTPError,
     ollama.ResponseError,
-    anthropic.APIError,
     duckdb.Error,
 )
 # terminal control characters (C0, DEL, C1), but not tab and newline

@@ -7,7 +7,6 @@ import yaml
 
 pytest.importorskip("langgraph")
 
-import anthropic  # noqa: E402
 import httpx  # noqa: E402
 import ollama  # noqa: E402
 from assistant_fakes import ScriptedModel, call  # noqa: E402
@@ -220,13 +219,6 @@ def test_a_crash_fails_one_question(evaluate, monkeypatch):
         httpx.ReadError("lost"),
         httpx.RemoteProtocolError("lost"),
         httpx.ReadTimeout("slow"),
-        anthropic.APIConnectionError(request=REQUEST),
-        anthropic.BadRequestError(
-            "no credit", response=httpx.Response(400, request=REQUEST), body=None
-        ),
-        anthropic.InternalServerError(
-            "down", response=httpx.Response(500, request=REQUEST), body=None
-        ),
     ],
 )
 def test_model_problem_stops_the_run(evaluate, monkeypatch, capsys, error):
