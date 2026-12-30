@@ -88,5 +88,3 @@ Run `./ops/validate_environment.sh` to check tools, files and settings.
 - `dbt test` passes.
 - `mart_olist.mart_sales_summary` returns monthly rows.
 
-
-> The dbt models and tests have run on BigQuery (sandbox path). The Cloud Storage steps, the Airflow DAGs and Terraform have not been run against a live project. Expect small fixes.

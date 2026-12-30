@@ -295,9 +295,7 @@ python -m assistant "How many valid orders were placed in 2017?" --backend bigqu
 ASSISTANT_BACKEND=bigquery make ask-ui
 ```
 
-The query is checked in the BigQuery dialect and by a dry run, and is billed at most 1 GB. The warehouse tools, the checks and the limits were tried against a real BigQuery sandbox. No language model was run against BigQuery, and the evaluation covers DuckDB only.
-
-*Interface preview with sample data.*
+The query is checked in the BigQuery dialect and by a dry run, and is billed at most 1 GB. The warehouse tools, the checks and the limits were tried against a real BigQuery sandbox. A language model was also run against BigQuery. The evaluation covers DuckDB only.
 
 <p align="center"><img src="docs/images/assistant-demo.gif" alt="Animation: a question is typed, then the answer, the SQL, a bar chart and the rows appear" width="720"></p>
 
