@@ -9,8 +9,8 @@ terraform {
     }
   }
 
-  # Dev keeps state in a local file.
-  # For prod, enable this GCS backend.
+  # State is kept in a local file.
+  # To keep it in Cloud Storage, enable this backend.
   # backend "gcs" {
   #   bucket = "olist-terraform-state"
   #   prefix = "state/olist-platform"

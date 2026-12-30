@@ -1,4 +1,4 @@
-# Inputs that change per environment. Defaults are for dev.
+# Inputs of the root module. Defaults are for dev.
 
 variable "project_id" {
   description = "GCP Project ID"
@@ -12,7 +12,7 @@ variable "region" {
 }
 
 variable "environment" {
-  description = "Environment label: dev / prod"
+  description = "Environment label"
   type        = string
   default     = "dev"
 }

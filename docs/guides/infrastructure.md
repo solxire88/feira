@@ -32,7 +32,7 @@ terraform apply -var-file=environments/dev.tfvars
 The provider impersonates the pipeline service account, so your user needs `roles/iam.serviceAccountTokenCreator` on it.
 
 ## State
-Dev uses local state. The prod GCS backend block is commented out; enable it and migrate state before using `prod.tfvars`.
+State is kept in a local file. A GCS backend block in `main.tf` is commented out; enable it and migrate the state to share it.
 
 ## Variables
 `project_id`, `region` (default `asia-southeast1`), `environment`, `gcs_raw_bucket_name`, `gcs_processed_bucket_name`, `bq_datasets`.
