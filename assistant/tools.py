@@ -43,12 +43,21 @@ SPECS = {
 }
 
 
+def _for_bigquery(spec: dict) -> dict:
+    function = dict(spec["function"])
+    function["description"] = function["description"].replace("DuckDB", "BigQuery Standard SQL")
+    return {**spec, "function": function}
+
+
 class Toolbox:
     def __init__(self, warehouse: Warehouse):
         self.warehouse = warehouse
 
     def specs(self, names: tuple[str, ...] = TOOL_NAMES) -> list[dict]:
-        return [SPECS[name] for name in names]
+        specs = [SPECS[name] for name in names]
+        if self.warehouse.dialect == "bigquery":
+            specs = [_for_bigquery(spec) for spec in specs]
+        return specs
 
     def run(self, name: str, args: dict) -> tuple[str, Result | None]:
         """Return the text for the model, and the result for run_sql. Errors become text."""

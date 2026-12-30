@@ -1,6 +1,7 @@
 """Ask the data one question: python -m assistant "..." """
 
 import argparse
+import os
 import re
 import sys
 
@@ -11,7 +12,7 @@ import ollama
 from assistant.agent import Answer, ask
 from assistant.models import DEFAULT_MODEL, ModelError, explain, make_model
 from assistant.tools import Toolbox
-from assistant.warehouse import Warehouse
+from assistant.warehouse import BACKENDS, WarehouseError, open_warehouse
 
 ERRORS = (
     ModelError,
@@ -20,6 +21,7 @@ ERRORS = (
     httpx.HTTPError,
     ollama.ResponseError,
     duckdb.Error,
+    WarehouseError,
 )
 # terminal control characters (C0, DEL, C1), but not tab and newline
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
@@ -30,15 +32,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("question")
     parser.add_argument("--model", default=DEFAULT_MODEL, help="default: %(default)s")
     parser.add_argument("--db", default="data/olist.duckdb", help="default: %(default)s")
+    parser.add_argument(
+        "--backend",
+        choices=BACKENDS,
+        default=os.environ.get("ASSISTANT_BACKEND") or "duckdb",
+        help="default: %(default)s; bigquery needs GCP_PROJECT_ID",
+    )
     parser.add_argument("--steps", action="store_true", help="also show each tool call")
     args = parser.parse_args(argv)
+    # argparse does not check a default against the choices
+    if args.backend not in BACKENDS:
+        parser.error(f"unknown backend: {args.backend}")
 
     question = args.question.strip()
     if not question:
         print("Please ask a question.", file=sys.stderr)
         return 2
     try:
-        toolbox = Toolbox(Warehouse(args.db))
+        toolbox = Toolbox(open_warehouse(args.backend, args.db))
         answer = ask(question, make_model(args.model), toolbox)
     except ERRORS as error:
         print(_clean(explain(error, args.model)), file=sys.stderr)

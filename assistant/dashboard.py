@@ -18,7 +18,7 @@ from assistant.__main__ import ERRORS
 from assistant.agent import Answer, ask
 from assistant.models import DEFAULT_MODEL, explain, make_model
 from assistant.tools import Toolbox
-from assistant.warehouse import Result, Warehouse
+from assistant.warehouse import Result, open_warehouse
 
 # the Feira logo files. They are fixed files of this repository, never model or database text.
 BRAND = Path(__file__).parent / "brand"
@@ -35,6 +35,9 @@ def main() -> None:
     st.set_page_config(page_title="Ask the market | Feira", page_icon=BRAND / "favicon.svg")
     _header()
     db_path = os.environ.get("ASSISTANT_DB") or "data/olist.duckdb"
+    backend = os.environ.get("ASSISTANT_BACKEND") or "duckdb"
+    if backend == "bigquery":
+        st.caption("Queries run on BigQuery.")
 
     with st.form("ask"):
         question = st.text_input("Question", placeholder="How many valid orders were placed in 2017?")
@@ -50,7 +53,7 @@ def main() -> None:
         # an old answer must not stay under a new question
         st.session_state.pop("reply", None)
         if question.strip():
-            st.session_state.reply = _reply(question.strip(), model or DEFAULT_MODEL, db_path)
+            st.session_state.reply = _reply(question.strip(), model or DEFAULT_MODEL, db_path, backend)
         else:
             st.warning("Please ask a question.")
 
@@ -76,11 +79,11 @@ def _header() -> None:
     st.caption("Feira answers from the public Olist dataset.")
 
 
-def _reply(question: str, spec: str, db_path: str) -> tuple:
+def _reply(question: str, spec: str, db_path: str, backend: str) -> tuple:
     """Return (question, model, answer, error text). One of the last two is None."""
     warehouse = None
     try:
-        warehouse = Warehouse(db_path)
+        warehouse = open_warehouse(backend, db_path)
         with st.spinner("Working. A local model can take minutes."):
             answer = ask(question, make_model(spec), Toolbox(warehouse))
         return question, spec, answer, None

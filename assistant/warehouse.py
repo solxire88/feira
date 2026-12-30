@@ -1,4 +1,4 @@
-"""Read-only access to the marts in the local DuckDB file."""
+"""Read-only access to the marts, in the local DuckDB file or in BigQuery."""
 
 import pickle
 import subprocess
@@ -19,6 +19,11 @@ DOCS_PATH = (
 # text columns with up to this many values get them listed
 MAX_VALUES = 30
 BUILD_HINT = "Run `make local-load` then `make local-build`."
+BACKENDS = ("duckdb", "bigquery")
+
+
+class WarehouseError(RuntimeError):
+    """The warehouse cannot be reached or refused the request."""
 
 
 @dataclass
@@ -29,6 +34,10 @@ class Result:
 
 
 class Warehouse:
+    dialect = "duckdb"
+    # column type that can have its values listed
+    text_type = "VARCHAR"
+
     def __init__(
         self,
         db_path: Path,
@@ -41,8 +50,7 @@ class Warehouse:
         self.db_path = str(Path(db_path).resolve())
         self.max_rows = max_rows
         self.timeout_s = timeout_s
-        models = yaml.safe_load(Path(docs_path).read_text(encoding="utf-8"))["models"]
-        self._docs = {model["name"]: model for model in models}
+        self._docs = _read_docs(docs_path)
         # for our own metadata queries; model queries run in a child process
         self._connection = query_process.connect(self.db_path)
         rows = self._fetch(
@@ -70,15 +78,11 @@ class Warehouse:
             column["name"]: _one_line(column.get("description"))
             for column in self._docs[name].get("columns", [])
         }
-        columns = self._fetch(
-            "select column_name, data_type from information_schema.columns "
-            "where table_schema = ? and table_name = ? order by ordinal_position",
-            [SCHEMA, name],
-        )
+        columns = self._columns(name)
         lines = [f"{SCHEMA}.{name}: {self.tables()[name]}", "Columns:"]
         for column, data_type in columns:
             line = f"- {column} ({data_type}): {docs.get(column, '')}"
-            values = self._values(name, column) if data_type == "VARCHAR" else []
+            values = self._values(name, column) if data_type == self.text_type else []
             if values:
                 line += f" Values: {', '.join(values)}"
             lines.append(line)
@@ -114,6 +118,13 @@ class Warehouse:
             return reply[1], reply[2]
         raise _error(*reply[1:])
 
+    def _columns(self, table: str) -> list[tuple]:
+        return self._fetch(
+            "select column_name, data_type from information_schema.columns "
+            "where table_schema = ? and table_name = ? order by ordinal_position",
+            [SCHEMA, table],
+        )
+
     def _values(self, table: str, column: str) -> list[str]:
         """Distinct values of a column, or nothing if there are too many."""
         rows = self._fetch(
@@ -126,6 +137,23 @@ class Warehouse:
     def _fetch(self, sql: str, params: list) -> list[tuple]:
         with self._connection.cursor() as cursor:
             return cursor.execute(sql, params).fetchall()
+
+
+def open_warehouse(backend: str, db_path) -> Warehouse:
+    """The DuckDB file, or BigQuery with the project from GCP_PROJECT_ID."""
+    if backend == "duckdb":
+        return Warehouse(db_path)
+    if backend == "bigquery":
+        # imported here, so DuckDB works without the Google packages
+        from assistant.bigquery import BigQueryWarehouse
+
+        return BigQueryWarehouse.from_env()
+    raise ValueError(f"Unknown backend: {backend}. Use {' or '.join(BACKENDS)}.")
+
+
+def _read_docs(path: Path) -> dict:
+    models = yaml.safe_load(Path(path).read_text(encoding="utf-8"))["models"]
+    return {model["name"]: model for model in models}
 
 
 def _error(name: str, message: str) -> Exception:
